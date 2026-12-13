@@ -1,0 +1,531 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public workspace profile and RBAC role assignment without PII",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "takmir", "ukm_owner", "staff", "jamaah"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "department", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for authenticated user",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "address": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Halal UMKM product & real-time inventory SKU",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["kuliner", "busana", "dirham", "kesehatan", "jasa"]
+        },
+        "priceIdr": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "minStock": {
+          "type": "integer"
+        },
+        "halalCertNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "syncChannels": {
+          "type": "array"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "sku", "category", "priceIdr", "stock", "minStock", "halalCertNo", "syncChannels", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Blockchain-chained Sharia financial, ZISWAF donation, or POS transaction",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["sale", "donation", "zakat", "wakaf", "expense", "pembiayaan"]
+        },
+        "akad": {
+          "type": "string",
+          "enum": ["murabahah", "mudharabah", "qardhul_hasan", "ziswaf", "wakalah", "rahn_amanah"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "amountIdr": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["IDR", "USD", "SAR", "DIRHAM"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "sdgGoal": {
+          "type": "string",
+          "enum": ["SDG1", "SDG8", "SDG10", "SDG12"]
+        },
+        "prevHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "blockHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verified", "pending"]
+        },
+        "encryptedMemo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["type", "akad", "title", "amountIdr", "currency", "paymentMethod", "sdgGoal", "prevHash", "blockHash", "status", "encryptedMemo", "createdBy", "createdAt"]
+    },
+    "JamaahMember": {
+      "title": "JamaahMember",
+      "description": "Community jamaah and UKM customer profile without PII",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "segment": {
+          "type": "string",
+          "enum": ["jamaah", "muzakki", "mustahik", "pelanggan_ukm"]
+        },
+        "masjidZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "totalContributionIdr": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fullName", "segment", "masjidZone", "totalContributionIdr", "ownerId", "createdAt", "updatedAt"]
+    },
+    "JamaahPrivateInfo": {
+      "title": "JamaahPrivateInfo",
+      "description": "Isolated PII contact details for JamaahMember",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updatedAt"]
+    },
+    "CommunityEvent": {
+      "title": "CommunityEvent",
+      "description": "Dakwah schedule, routine kajian, social action, and UMKM empowerment workshop",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["kajian", "sosial", "pelatihan_ukm", "rapat_takmir"]
+        },
+        "scheduledAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "speaker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "reminderEnabled": {
+          "type": "boolean"
+        },
+        "recurrence": {
+          "type": "string",
+          "enum": ["sekali", "harian", "mingguan", "bulanan"]
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "registeredCount": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "scheduledAt", "location", "speaker", "reminderEnabled", "ownerId", "createdAt", "updatedAt"]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "Jamaah registration and attendance record for a mosque kajian or social event (no sensitive contact PII)",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jamaahId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "attendeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "masjidZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "attendanceMode": {
+          "type": "string",
+          "enum": ["hadir_langsung", "online_streaming"]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["registered", "attended", "cancelled"]
+        },
+        "registeredBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventId", "userId", "attendeeName", "masjidZone", "attendanceMode", "notes", "status", "registeredBy", "createdAt", "updatedAt"]
+    },
+    "BackupRecord": {
+      "title": "BackupRecord",
+      "description": "Automated or manual encrypted backup snapshot metadata",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "recordCount": {
+          "type": "integer"
+        },
+        "checksumSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "encrypted": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["label", "recordCount", "checksumSha256", "encrypted", "createdBy", "createdAt"]
+    },
+    "RecurringInfaqPlan": {
+      "title": "RecurringInfaqPlan",
+      "description": "Automated monthly recurring infaq autodebit plan with flexible amount",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "donorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "programTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "akad": {
+          "type": "string",
+          "enum": ["ziswaf", "wakalah"]
+        },
+        "sdgGoal": {
+          "type": "string",
+          "enum": ["SDG1", "SDG8", "SDG10", "SDG12"]
+        },
+        "amountIdr": {
+          "type": "number"
+        },
+        "debitDay": {
+          "type": "integer"
+        },
+        "paymentChannel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "cancelled"]
+        },
+        "nextBillingDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "lastExecutedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "executionCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "donorName", "programTitle", "akad", "sdgGoal", "amountIdr", "debitDay", "paymentChannel", "status", "nextBillingDate", "lastExecutedAt", "executionCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User RBAC profile without PII"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII for user profile"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Halal UMKM product catalog and inventory"
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Blockchain-chained Sharia financial and ZISWAF ledger"
+    },
+    "/jamaah/{memberId}": {
+      "schema": { "$ref": "#/entities/JamaahMember" },
+      "description": "Jamaah and UMKM customer profile without PII"
+    },
+    "/jamaah/{memberId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/JamaahPrivateInfo" },
+      "description": "Isolated PII contact details for Jamaah member"
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CommunityEvent" },
+      "description": "Masjid routine kajian, social activities, and UMKM community events"
+    },
+    "/events/{eventId}/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/EventRegistration" },
+      "description": "Jamaah registration and attendance records for mosque events"
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupRecord" },
+      "description": "Periodic encrypted backup snapshots"
+    },
+    "/recurringDonations/{planId}": {
+      "schema": { "$ref": "#/entities/RecurringInfaqPlan" },
+      "description": "Automated monthly infaq autodebit plans with flexible nominal"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Islamicity 4B Superapp",
+  "description": "Platform superaplikasi cerdas terintegrasi untuk komunitas masjid, UMKM halal, keuangan digital syariah, donasi transparan berbasis blockchain, manajemen jamaah, dan pemberdayaan ekonomi umat berwawasan SDGs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

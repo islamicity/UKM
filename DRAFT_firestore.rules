@@ -1,0 +1,422 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'tamankuliner.islamicity@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStaffOrManager() {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['super_admin', 'takmir', 'ukm_owner', 'staff']
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['email', 'grantedAt']) &&
+        data.keys().hasOnly(['email', 'grantedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'department', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'department', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role in ['super_admin', 'takmir', 'ukm_owner', 'staff', 'jamaah'] &&
+        data.department is string && data.department.size() >= 1 && data.department.size() <= 60 &&
+        data.status in ['active', 'inactive'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['email', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'phone', 'address', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'sku', 'category', 'priceIdr', 'stock', 'minStock', 'halalCertNo', 'syncChannels', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'sku', 'category', 'priceIdr', 'stock', 'minStock', 'halalCertNo', 'syncChannels', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9_\\-]+$') &&
+        data.category in ['kuliner', 'busana', 'dirham', 'kesehatan', 'jasa'] &&
+        data.priceIdr is number && data.priceIdr >= 0 && data.priceIdr <= 10000000000 &&
+        data.stock is int && data.stock >= 0 && data.stock <= 1000000 &&
+        data.minStock is int && data.minStock >= 0 && data.minStock <= 100000 &&
+        data.halalCertNo is string && data.halalCertNo.size() >= 1 && data.halalCertNo.size() <= 60 &&
+        data.syncChannels is list && data.syncChannels.size() <= 5 &&
+        (data.syncChannels.size() == 0 || (data.syncChannels[0] is string && data.syncChannels[0].size() <= 40)) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['type', 'akad', 'title', 'amountIdr', 'currency', 'paymentMethod', 'sdgGoal', 'prevHash', 'blockHash', 'status', 'encryptedMemo', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['type', 'akad', 'title', 'amountIdr', 'currency', 'paymentMethod', 'sdgGoal', 'prevHash', 'blockHash', 'status', 'encryptedMemo', 'createdBy', 'createdAt']) &&
+        data.type in ['sale', 'donation', 'zakat', 'wakaf', 'expense', 'pembiayaan'] &&
+        data.akad in ['murabahah', 'mudharabah', 'qardhul_hasan', 'ziswaf', 'wakalah', 'rahn_amanah'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.amountIdr is number && data.amountIdr > 0 && data.amountIdr <= 50000000000 &&
+        data.currency in ['IDR', 'USD', 'SAR', 'DIRHAM'] &&
+        data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 50 &&
+        data.sdgGoal in ['SDG1', 'SDG8', 'SDG10', 'SDG12'] &&
+        data.prevHash is string && data.prevHash.size() == 64 && data.prevHash.matches('^[a-f0-9]{64}$') &&
+        data.blockHash is string && data.blockHash.size() == 64 && data.blockHash.matches('^[a-f0-9]{64}$') &&
+        data.status in ['verified', 'pending'] &&
+        data.encryptedMemo is string && data.encryptedMemo.size() <= 600 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidJamaah(data) {
+      return data.keys().hasAll(['fullName', 'segment', 'masjidZone', 'totalContributionIdr', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fullName', 'segment', 'masjidZone', 'totalContributionIdr', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.segment in ['jamaah', 'muzakki', 'mustahik', 'pelanggan_ukm'] &&
+        data.masjidZone is string && data.masjidZone.size() >= 1 && data.masjidZone.size() <= 60 &&
+        data.totalContributionIdr is number && data.totalContributionIdr >= 0 && data.totalContributionIdr <= 50000000000 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJamaahPrivate(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly(['phone', 'email', 'address', 'updatedAt']) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['title', 'category', 'scheduledAt', 'location', 'speaker', 'reminderEnabled', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'category', 'scheduledAt', 'location', 'speaker', 'reminderEnabled', 'recurrence', 'capacity', 'registeredCount', 'description', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category in ['kajian', 'sosial', 'pelatihan_ukm', 'rapat_takmir'] &&
+        data.scheduledAt is string && data.scheduledAt.size() >= 1 && data.scheduledAt.size() <= 40 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 80 &&
+        data.speaker is string && data.speaker.size() >= 1 && data.speaker.size() <= 80 &&
+        data.reminderEnabled is bool &&
+        (!('recurrence' in data) || (data.recurrence in ['sekali', 'harian', 'mingguan', 'bulanan'])) &&
+        (!('capacity' in data) || (data.capacity is int && data.capacity >= 1 && data.capacity <= 10000)) &&
+        (!('registeredCount' in data) || (data.registeredCount is int && data.registeredCount >= 0 && data.registeredCount <= 10000)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventRegistration(data) {
+      return data.keys().hasAll(['eventId', 'userId', 'attendeeName', 'masjidZone', 'attendanceMode', 'notes', 'status', 'registeredBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['eventId', 'userId', 'jamaahId', 'attendeeName', 'masjidZone', 'attendanceMode', 'notes', 'status', 'registeredBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.eventId) &&
+        isValidId(data.userId) &&
+        (!('jamaahId' in data) || (data.jamaahId is string && data.jamaahId.size() <= 128)) &&
+        data.attendeeName is string && data.attendeeName.size() >= 1 && data.attendeeName.size() <= 100 &&
+        data.masjidZone is string && data.masjidZone.size() >= 1 && data.masjidZone.size() <= 60 &&
+        data.attendanceMode in ['hadir_langsung', 'online_streaming'] &&
+        data.notes is string && data.notes.size() <= 200 &&
+        data.status in ['registered', 'attended', 'cancelled'] &&
+        isValidId(data.registeredBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['label', 'recordCount', 'checksumSha256', 'encrypted', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['label', 'recordCount', 'checksumSha256', 'encrypted', 'createdBy', 'createdAt']) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+        data.recordCount is int && data.recordCount >= 0 && data.recordCount <= 1000000 &&
+        data.checksumSha256 is string && data.checksumSha256.size() == 64 && data.checksumSha256.matches('^[a-f0-9]{64}$') &&
+        data.encrypted is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup Connectivity Check
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admins Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminDoc(incoming()) && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Users RBAC Profile (No PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isStaffOrManager());
+      allow list: if isSignedIn() && (isAdmin() || existing().uid == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(userId) && incoming().role == 'jamaah'));
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'department', 'status', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated User PII Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivate(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivate(incoming()) &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'address', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // Halal UMKM Products & Inventory
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().stock >= 0);
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().stock >= 0);
+      allow create: if isVerified() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'category', 'priceIdr', 'stock', 'minStock', 'halalCertNo', 'syncChannels', 'updatedAt'])) ||
+          (isStaffOrManager() && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(productId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // Sharia Finance, ZISWAF Donations & Blockchain Ledger
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (isStaffOrManager() || existing().createdBy == request.auth.uid || existing().type in ['donation', 'zakat', 'wakaf']);
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().createdBy == request.auth.uid || existing().type in ['donation', 'zakat', 'wakaf']);
+      allow create: if isVerified() &&
+        isValidId(txId) &&
+        isValidTransaction(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(txId) &&
+        isValidTransaction(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().blockHash == existing().blockHash &&
+        incoming().prevHash == existing().prevHash &&
+        (
+          isAdmin() ||
+          (existing().status != 'verified' && isStaffOrManager() && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    // Jamaah & UMKM Customer Directory (No PII)
+    match /jamaah/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(memberId) &&
+        isValidJamaah(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(memberId) &&
+        isValidJamaah(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'segment', 'masjidZone', 'totalContributionIdr', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(memberId) && (isAdmin() || existing().ownerId == request.auth.uid);
+
+      // Isolated Jamaah PII Subcollection (Master Gate)
+      match /private/{docId} {
+        allow get: if isValidId(memberId) && isValidId(docId) && isSignedIn() && (isAdmin() || get(/databases/$(database)/documents/jamaah/$(memberId)).data.ownerId == request.auth.uid);
+        allow list: if isSignedIn() && (isAdmin() || get(/databases/$(database)/documents/jamaah/$(memberId)).data.ownerId == request.auth.uid);
+        allow create: if isVerified() &&
+          isValidId(memberId) &&
+          isValidId(docId) &&
+          isValidJamaahPrivate(incoming()) &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/jamaah/$(memberId)) &&
+          (isAdmin() || get(/databases/$(database)/documents/jamaah/$(memberId)).data.ownerId == request.auth.uid);
+        allow update: if isVerified() &&
+          isValidId(memberId) &&
+          isValidId(docId) &&
+          isValidJamaahPrivate(incoming()) &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/jamaah/$(memberId)) &&
+          (isAdmin() || get(/databases/$(database)/documents/jamaah/$(memberId)).data.ownerId == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'email', 'address', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(memberId) && isValidId(docId);
+      }
+    }
+
+    // Dakwah, Routine Kajian & Community Social Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().reminderEnabled is bool);
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().reminderEnabled is bool);
+      allow create: if isVerified() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('registeredCount' in incoming()) || incoming().registeredCount == 0);
+      allow update: if isVerified() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isStaffOrManager() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'scheduledAt', 'location', 'speaker', 'reminderEnabled', 'recurrence', 'capacity', 'registeredCount', 'description', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'scheduledAt', 'location', 'speaker', 'reminderEnabled', 'recurrence', 'capacity', 'description', 'updatedAt'])) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount', 'updatedAt']) &&
+            ((!('registeredCount' in existing()) && incoming().registeredCount == 1) || (('registeredCount' in existing()) && incoming().registeredCount == existing().registeredCount + 1)) &&
+            (!('capacity' in existing()) || incoming().registeredCount <= existing().capacity) &&
+            getAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.status == 'registered'
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount', 'updatedAt']) &&
+            ('registeredCount' in existing()) &&
+            existing().registeredCount > 0 &&
+            incoming().registeredCount == existing().registeredCount - 1 &&
+            getAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)).data.status == 'cancelled'
+          )
+        );
+      allow delete: if isVerified() && isValidId(eventId) && (isAdmin() || existing().ownerId == request.auth.uid);
+
+      // Event Jamaah Registrations Subcollection (Master Gate, No Contact PII)
+      match /registrations/{registrationId} {
+        allow get: if isValidId(eventId) && isValidId(registrationId) && isSignedIn() && (isStaffOrManager() || existing().userId == request.auth.uid || existing().registeredBy == request.auth.uid);
+        allow list: if isSignedIn() && (isStaffOrManager() || existing().userId == request.auth.uid || existing().registeredBy == request.auth.uid);
+        allow create: if isVerified() &&
+          isValidId(eventId) &&
+          isValidId(registrationId) &&
+          isValidEventRegistration(incoming()) &&
+          incoming().eventId == eventId &&
+          incoming().registeredBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/events/$(eventId)) &&
+          (
+            isStaffOrManager() ||
+            (registrationId == request.auth.uid && incoming().userId == request.auth.uid && incoming().status == 'registered')
+          );
+        allow update: if isVerified() &&
+          isValidId(eventId) &&
+          isValidId(registrationId) &&
+          isValidEventRegistration(incoming()) &&
+          incoming().eventId == existing().eventId &&
+          incoming().userId == existing().userId &&
+          incoming().registeredBy == existing().registeredBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (isStaffOrManager() && incoming().diff(existing()).affectedKeys().hasOnly(['attendeeName', 'masjidZone', 'attendanceMode', 'notes', 'status', 'updatedAt'])) ||
+            (
+              (existing().userId == request.auth.uid || existing().registeredBy == request.auth.uid) &&
+              existing().status != 'attended' &&
+              incoming().status in ['registered', 'cancelled'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['attendeeName', 'masjidZone', 'attendanceMode', 'notes', 'status', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified() && isValidId(eventId) && isValidId(registrationId) && (isAdmin() || isStaffOrManager());
+      }
+    }
+
+    // Periodic Encrypted Backup Snapshots
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isSignedIn() && (isAdmin() || existing().createdBy == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().createdBy == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(backupId) &&
+        isValidBackup(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(backupId);
+    }
+  }
+}
