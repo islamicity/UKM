@@ -352,7 +352,7 @@ export function QrisPaymentModal({
                 <div>
                   <h3 className="text-base font-bold">Pembayaran Syariah Terkonfirmasi</h3>
                   <p className="text-xs">
-                    Tercatat otomatis pada buku besar blockchain Islamicity 4B
+                    Tercatat otomatis pada buku besar blockchain UKM Islamicity 4B
                   </p>
                 </div>
               </div>

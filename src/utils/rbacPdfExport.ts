@@ -26,7 +26,7 @@ export function exportTeamRbacPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14.5);
   doc.setFont('helvetica', 'bold');
-  doc.text('ISLAMICITY 4B — DAFTAR PERAN & HAK AKSES PENGGUNA TIM (RBAC)', 14, 12);
+  doc.text('UKM ISLAMICITY 4B — DAFTAR PERAN & HAK AKSES PENGGUNA TIM (RBAC)', 14, 12);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
@@ -106,11 +106,11 @@ export function exportTeamRbacPdf(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Islamicity 4B Superapp · Audit Kontrol Akses Berbasis Peran (RBAC) · Halaman ${i} dari ${pageCount}`,
+      `UKM Islamicity 4B Superapp · Audit Kontrol Akses Berbasis Peran (RBAC) · Halaman ${i} dari ${pageCount}`,
       14,
       203,
     );
   }
 
-  doc.save(`islamicity-4b-daftar-peran-rbac-${today}.pdf`);
+  doc.save(`ukm-islamicity-4b-daftar-peran-rbac-${today}.pdf`);
 }

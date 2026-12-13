@@ -142,7 +142,7 @@ export function OverviewView({ language, currency, onNavigate, onNotify }: Overv
         {!heroImgFailed ? (
           <img
             src="/src/assets/images/hero_masjid_islamicity_1797135248438.jpg"
-            alt="Komunitas Masjid & Pasar UKM Halal Islamicity 4B"
+            alt="Komunitas Masjid & Pasar Halal UKM Islamicity 4B"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgFailed(true)}
             className="absolute inset-0 w-full h-full object-cover"
@@ -189,7 +189,7 @@ export function OverviewView({ language, currency, onNavigate, onNotify }: Overv
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Mulai Ekosistem Islamicity 4B Anda
+              Mulai Ekosistem UKM Islamicity 4B Anda
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Basis data masih kosong. Muat contoh produk HalalMart, transaksi ZISWAF berantai blok SHA-256, dan jadwal kajian untuk langsung mencoba seluruh fitur.

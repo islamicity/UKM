@@ -63,7 +63,7 @@ export function exportShariaReportPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(15);
   doc.setFont('helvetica', 'bold');
-  doc.text('ISLAMICITY 4B — LAPORAN KEUANGAN SYARIAH & AUDIT BLOCKCHAIN', 14, 12);
+  doc.text('UKM ISLAMICITY 4B — LAPORAN KEUANGAN SYARIAH & AUDIT BLOCKCHAIN', 14, 12);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
@@ -169,13 +169,13 @@ export function exportShariaReportPdf(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Islamicity 4B Superapp · Audit Keuangan Syariah Transparan · Halaman ${i} dari ${pageCount}`,
+      `UKM Islamicity 4B Superapp · Audit Keuangan Syariah Transparan · Halaman ${i} dari ${pageCount}`,
       14,
       203,
     );
   }
 
-  doc.save(`islamicity-4b-laporan-keuangan-${today}.pdf`);
+  doc.save(`ukm-islamicity-4b-laporan-keuangan-${today}.pdf`);
 }
 
 export async function exportShariaReportExcel(

@@ -252,7 +252,7 @@ function IslamicityWorkspace() {
           <div className="lg:col-span-6 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 aspect-[16/10] bg-slate-900">
             <img
               src="/src/assets/images/hero_masjid_islamicity_1797135248438.jpg"
-              alt="Komunitas Masjid & UMKM Halal Islamicity 4B"
+              alt="Komunitas Masjid & UKM Islamicity 4B"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
@@ -260,7 +260,7 @@ function IslamicityWorkspace() {
         </main>
 
         <footer className="max-w-6xl w-full mx-auto pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <span>Islamicity 4B · Berdakwah · Bersyariah · Berjamaah · Bermuamalah</span>
+          <span>UKM Islamicity 4B · Berdakwah · Bersyariah · Berjamaah · Bermuamalah</span>
           <span>10 Dirham = 29.75 gr · Keuangan Syariah & SDGs</span>
         </footer>
       </div>

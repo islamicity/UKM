@@ -49,7 +49,7 @@ export interface TranslationDict {
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   id: {
-    brandName: 'Islamicity 4B',
+    brandName: 'UKM Islamicity 4B',
     pillarsSubtitle: 'Berdakwah · Bersyariah · Berjamaah · Bermuamalah',
     signInGoogle: 'Masuk dengan Google',
     signOut: 'Keluar',
@@ -98,14 +98,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
         'Dapatkan ringkasan kepatuhan syariah, proyeksi arus kas UMKM, dan rekomendasi dampak SDGs langsung dari data terkini.',
     },
     authGate: {
-      title: 'Portal Terpadu Pengurus Masjid & UMKM Islamicity 4B',
+      title: 'Portal Terpadu Pengurus Masjid & UKM Islamicity 4B',
       description:
         'Masuk menggunakan akun Google terverifikasi untuk mengakses buku besar blockchain, manajemen stok halal, data jamaah terisolasi, serta analitik AI.',
       button: 'Masuk Aman dengan Akun Google',
     },
   },
   en: {
-    brandName: 'Islamicity 4B',
+    brandName: 'UKM Islamicity 4B',
     pillarsSubtitle: 'Da’wah · Sharia · Congregation · Halal Commerce',
     signInGoogle: 'Sign in with Google',
     signOut: 'Sign Out',
@@ -154,14 +154,14 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
         'Generate Sharia governance notes, MSME cashflow projections, and actionable SDGs impact steps from your live database.',
     },
     authGate: {
-      title: 'Islamicity 4B Unified Mosque & MSME Workspace',
+      title: 'UKM Islamicity 4B Unified Mosque & MSME Workspace',
       description:
         'Sign in with a verified Google account to access the blockchain financial ledger, halal inventory, PII-isolated jamaah CRM, and AI insights.',
       button: 'Continue Securely with Google',
     },
   },
   ar: {
-    brandName: 'إسلاميسيتي 4B',
+    brandName: 'UKM إسلاميسيتي 4B',
     pillarsSubtitle: 'دعوة · شريعة · جماعة · معاملة',
     signInGoogle: 'تسجيل الدخول عبر جوجل',
     signOut: 'تسجيل الخروج',
@@ -210,7 +210,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
         'احصل على توصيات شرعية وتوقعات التدفق النقدي وخطوات عملية لتعزيز أثر التنمية المستدامة.',
     },
     authGate: {
-      title: 'منصة إسلاميسيتي 4B لإدارة المسجد والمشاريع الحلال',
+      title: 'منصة UKM إسلاميسيتي 4B لإدارة المسجد والمشاريع الحلال',
       description:
         'سجل الدخول بحساب جوجل الموثق للوصول إلى سجل البلوكشين المالي وإدارة المخزون وبيانات الجماعة المشفرة.',
       button: 'تسجيل الدخول الآمن عبر جوجل',

@@ -220,7 +220,7 @@ export function exportSdgImpactPdf(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14.5);
   doc.setFont('helvetica', 'bold');
-  doc.text('ISLAMICITY 4B — LAPORAN TRANSPARANSI DAMPAK SOSIAL & SDGs DONATUR', 14, 12);
+  doc.text('UKM ISLAMICITY 4B — LAPORAN TRANSPARANSI DAMPAK SOSIAL & SDGs DONATUR', 14, 12);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
@@ -319,13 +319,13 @@ export function exportSdgImpactPdf(
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Laporan Transparansi Sosial Donatur · Masjid & UMKM Halal Islamicity 4B · Halaman ${i} dari ${pageCount}`,
+      `Laporan Transparansi Sosial Donatur · Masjid & UMKM Halal UKM Islamicity 4B · Halaman ${i} dari ${pageCount}`,
       14,
       203,
     );
   }
 
-  doc.save(`islamicity-4b-laporan-dampak-sdgs-${bundle.today}.pdf`);
+  doc.save(`ukm-islamicity-4b-laporan-dampak-sdgs-${bundle.today}.pdf`);
 }
 
 export async function exportSdgImpactExcel(

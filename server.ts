@@ -564,7 +564,7 @@ async function startServer() {
         contents: `Analyze these real-time Mosque & Halal UMKM ecosystem metrics (focus: ${focusArea}): ${JSON.stringify(safeMetrics)}. Provide practical, concise, Sharia-compliant and SDG-aligned business & community advisory in ${langName}.`,
         config: {
           systemInstruction:
-            `You are a senior Islamic Economics, Halal MSME (UMKM), and Mosque Baitul Maal strategic advisor for the Islamicity 4B (Berdakwah, Bersyariah, Berjamaah, Bermuamalah) platform. Always respond strictly in ${langName}. Keep advice concrete, numbers-aware, grounded in Islamic financial principles (no riba/gharar) and UN SDGs (SDG 1, 8, 10, 12).`,
+            `You are a senior Islamic Economics, Halal MSME (UMKM), and Mosque Baitul Maal strategic advisor for the UKM Islamicity 4B (Berdakwah, Bersyariah, Berjamaah, Bermuamalah) platform. Always respond strictly in ${langName}. Keep advice concrete, numbers-aware, grounded in Islamic financial principles (no riba/gharar) and UN SDGs (SDG 1, 8, 10, 12).`,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -654,14 +654,14 @@ async function startServer() {
 
     const promptText = [
       `Consultation Domain: ${topicLabels[topic]}`,
-      `Ecosystem Context (Islamicity 4B Mosque & Halal MSME): Kas Rp ${safeCtx.kasIdr.toLocaleString('id-ID')}, Omzet UMKM Rp ${safeCtx.omzetIdr.toLocaleString('id-ID')}, Dana ZISWAF Rp ${safeCtx.ziswafIdr.toLocaleString('id-ID')}, ${safeCtx.productCount} Produk Halal, ${safeCtx.jamaahCount} Jamaah.`,
+      `Ecosystem Context (UKM Islamicity 4B Mosque & Halal MSME): Kas Rp ${safeCtx.kasIdr.toLocaleString('id-ID')}, Omzet UMKM Rp ${safeCtx.omzetIdr.toLocaleString('id-ID')}, Dana ZISWAF Rp ${safeCtx.ziswafIdr.toLocaleString('id-ID')}, ${safeCtx.productCount} Produk Halal, ${safeCtx.jamaahCount} Jamaah.`,
       formattedHistory ? `Previous Conversation:\n${formattedHistory}` : '',
       `Current User Question:\n${question}`,
     ]
       .filter(Boolean)
       .join('\n\n');
 
-    const systemInstruction = `You are an authoritative yet accessible AI Syariah Consultant (Dewan Pengawas Syariah & Pendamping Halal UMKM) for the Islamicity 4B ecosystem. Always respond strictly in ${langName}.
+    const systemInstruction = `You are an authoritative yet accessible AI Syariah Consultant (Dewan Pengawas Syariah & Pendamping Halal UMKM) for the UKM Islamicity 4B ecosystem. Always respond strictly in ${langName}.
 Provide balanced, accurate guidance rooted in mainstream Sunni jurisprudence (Fiqh Muamalah), DSN-MUI fatwas, and BPJPH/LPPOM MUI halal standards.
 - Clearly distinguish between definitive prohibitions (riba, gharar, maysir, haram ingredients) and valid Sharia contract solutions (Murabahah, Salam, Istishna, Wakalah, Mudharabah, Qardhul Hasan, ZISWAF).
 - Keep every field concise, practical, and directly actionable for mosque treasurers (takmir) and Halal UMKM owners.`;
