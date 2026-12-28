@@ -19,6 +19,7 @@ import type {
   ProductItem,
 } from '../types/islamicity';
 import { formatCurrency } from '../utils/currency';
+import { MarketplaceQrisManager } from './MarketplaceQrisManager';
 import { QrisPaymentModal, type GatewaySession } from './QrisPaymentModal';
 
 interface MarketplaceViewProps {
@@ -40,6 +41,7 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
     user,
     products,
     transactions,
+    qrisProfiles,
     isAdmin,
     createProduct,
     adjustProductStock,
@@ -51,6 +53,8 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ProductCategory>('all');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showQrisManager, setShowQrisManager] = useState(false);
+  const [selectedQrisId, setSelectedQrisId] = useState<string | null>(null);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [checkoutMethod, setCheckoutMethod] = useState('QRIS Syariah');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -142,6 +146,29 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
     }
   }
 
+  const activeQrisProfiles = useMemo(
+    () => qrisProfiles.filter((q) => q.status === 'active'),
+    [qrisProfiles],
+  );
+
+  function resolveStorefrontQris(items: { product: ProductItem; qty: number }[]) {
+    if (activeQrisProfiles.length === 0) return null;
+    if (selectedQrisId) {
+      const explicit = activeQrisProfiles.find((q) => q.id === selectedQrisId);
+      if (explicit) return explicit;
+    }
+    const primaryCat = items[0]?.product.category;
+    if (primaryCat) {
+      const catMatch = activeQrisProfiles.find((q) => q.category === primaryCat);
+      if (catMatch) return catMatch;
+    }
+    return (
+      activeQrisProfiles.find((q) => q.isDefault) ||
+      activeQrisProfiles.find((q) => q.category === 'all') ||
+      activeQrisProfiles[0]
+    );
+  }
+
   async function startGatewayCheckout(
     items: { product: ProductItem; qty: number }[],
     channel: string,
@@ -153,6 +180,7 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
         ? `Checkout UMKM: ${items[0].product.name} (${items[0].qty}x)`
         : `Checkout ${items.length} Produk UMKM HalalMart`;
     const prevHash = transactions[0]?.blockHash || '0'.repeat(64);
+    const matchedQris = resolveStorefrontQris(items);
 
     const res = await fetch('/api/payments/create', {
       method: 'POST',
@@ -168,6 +196,16 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
         sdgGoal: 'SDG8',
         prevHash,
         createdBy: user?.uid || 'system',
+        customQris: matchedQris
+          ? {
+              profileId: matchedQris.id,
+              storefrontName: matchedQris.storefrontName,
+              merchantName: matchedQris.merchantName,
+              nmid: matchedQris.nmid,
+              city: matchedQris.city,
+              baseQrisPayload: matchedQris.qrisPayload,
+            }
+          : undefined,
       }),
     });
     const session = (await res.json()) as GatewaySession;
@@ -258,6 +296,35 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
               <option value="Saldo Dirham">POS: Saldo Dirham (2.975g)</option>
             </select>
 
+            {activeQrisProfiles.length > 0 && (
+              <select
+                aria-label="Pilih QRIS Etalase UMKM"
+                value={selectedQrisId ?? ''}
+                onChange={(e) => setSelectedQrisId(e.target.value || null)}
+                className="max-w-[200px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 truncate"
+              >
+                <option value="">QRIS Etalase: Otomatis</option>
+                {activeQrisProfiles.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    QRIS: {q.storefrontName}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowQrisManager((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors ${
+                showQrisManager
+                  ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <QrCode className="w-4 h-4 text-emerald-600" />
+              Multi-QRIS Etalase ({activeQrisProfiles.length})
+            </button>
+
             <button
               type="button"
               onClick={() => setShowAddForm((prev) => !prev)}
@@ -340,6 +407,16 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
           </div>
         )}
       </div>
+
+      {/* Multi-QRIS Storefront Manager */}
+      {showQrisManager && (
+        <MarketplaceQrisManager
+          currency={currency}
+          selectedProfileId={selectedQrisId}
+          onSelectProfile={setSelectedQrisId}
+          onNotify={onNotify}
+        />
+      )}
 
       {/* Add Product Form */}
       {showAddForm && (

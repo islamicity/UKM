@@ -109,4 +109,12 @@ export const DIRTY_DOZEN_PAYLOADS: DirtyDozenCase[] = [
     payload: {},
     expectedResult: 'PERMISSION_DENIED',
   },
+  {
+    id: 13,
+    name: 'Inactive QRIS Draft Scraping',
+    collection: '/qrisProfiles',
+    operation: 'list',
+    payload: { status: 'inactive', ownerId: 'otherUser' },
+    expectedResult: 'PERMISSION_DENIED',
+  },
 ];

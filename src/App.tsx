@@ -23,6 +23,7 @@ import { NotificationDrawer } from './components/NotificationDrawer';
 import { OverviewView } from './components/OverviewView';
 import { SecurityBackupView } from './components/SecurityBackupView';
 import { TeamRbacView } from './components/TeamRbacView';
+import { VirtualAssistantWidget } from './components/VirtualAssistantWidget';
 import { FirebaseProvider, useFirebase } from './contexts/FirebaseContext';
 import { TRANSLATIONS } from './i18n/translations';
 import type {
@@ -54,6 +55,10 @@ function IslamicityWorkspace() {
     transactions,
     jamaahList,
     events,
+    recurringPlans,
+    qrisProfiles,
+    teamUsers,
+    backups,
     loginWithGoogle,
     logout,
     createBackupRecord,
@@ -500,7 +505,7 @@ function IslamicityWorkspace() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 pb-24 md:p-8 md:pb-24 max-w-[1440px] w-full mx-auto">
           {activeTab === 'overview' && (
             <OverviewView
               language={language}
@@ -544,7 +549,7 @@ function IslamicityWorkspace() {
 
       {/* Live Toast Alert */}
       {activeToast && (
-        <div className="fixed bottom-5 right-5 z-40 max-w-sm rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 p-4 shadow-lg">
+        <div className="fixed bottom-20 end-5 z-40 max-w-sm rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 p-4 shadow-lg">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
@@ -565,6 +570,22 @@ function IslamicityWorkspace() {
           </div>
         </div>
       )}
+
+      <VirtualAssistantWidget
+        language={language}
+        currency={currency}
+        activeTab={activeTab}
+        userProfile={userProfile}
+        products={products}
+        transactions={transactions}
+        jamaahList={jamaahList}
+        events={events}
+        recurringPlans={recurringPlans}
+        qrisProfiles={qrisProfiles}
+        teamUsers={teamUsers}
+        backups={backups}
+        onNavigate={setActiveTab}
+      />
 
       <NotificationDrawer
         open={notificationsOpen}

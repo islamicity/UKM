@@ -21,12 +21,17 @@ import type {
 } from '../types/islamicity';
 import { formatCurrency } from '../utils/currency';
 import { encryptAesGcm } from '../utils/crypto';
-import { exportShariaReportExcel, exportShariaReportPdf } from '../utils/reportExport';
+import {
+  exportMuamalahRecapPdf,
+  exportShariaReportExcel,
+  exportShariaReportPdf,
+} from '../utils/reportExport';
 import {
   FinanceCashflowChart,
   resolveTransactionDate,
   toMonthKey,
 } from './FinanceCashflowChart';
+import { IslamicityPayBarterSection } from './IslamicityPayBarterSection';
 import { QrisPaymentModal, type GatewaySession } from './QrisPaymentModal';
 import { RecurringInfaqSection } from './RecurringInfaqSection';
 import { ZakatCalculatorSection } from './ZakatCalculatorSection';
@@ -38,8 +43,15 @@ interface FinanceLedgerViewProps {
 }
 
 export function FinanceLedgerView({ language, currency, onNotify }: FinanceLedgerViewProps) {
-  const { user, transactions, isStaffOrManager, createTransaction, verifyTransactionStatus } =
-    useFirebase();
+  const {
+    user,
+    userProfile,
+    transactions,
+    recurringPlans,
+    isStaffOrManager,
+    createTransaction,
+    verifyTransactionStatus,
+  } = useFirebase();
 
   const t = TRANSLATIONS[language];
   const [showNewTx, setShowNewTx] = useState(false);
@@ -336,11 +348,61 @@ export function FinanceLedgerView({ language, currency, onNotify }: FinanceLedge
 
           <button
             type="button"
-            onClick={() => exportShariaReportPdf(filteredTx, currency)}
+            onClick={() => {
+              const filterLabels: Record<'all' | TransactionType, string> = {
+                all: 'Semua Transaksi',
+                donation: 'Infaq / Sedekah',
+                zakat: 'Zakat',
+                wakaf: 'Wakaf',
+                sale: 'Niaga UMKM',
+                pembiayaan: 'Pembiayaan Amanah',
+                expense: 'Pengeluaran Operasional',
+              };
+              exportShariaReportPdf(filteredTx, currency, {
+                periodLabel: selectedMonthKey ? `Bulan ${selectedMonthKey}` : 'Seluruh Periode',
+                filterLabel: filterLabels[filterType],
+                exporterName: userProfile?.displayName || user?.displayName || undefined,
+                recurringPlans,
+              });
+              onNotify(
+                'sale',
+                'Laporan Keuangan PDF Diunduh',
+                `${filteredTx.length} transaksi syariah & ringkasan autodebit telah diekspor ke PDF.`,
+              );
+            }}
             className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-            Ekspor PDF
+            Laporan Keuangan PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const filterLabels: Record<'all' | TransactionType, string> = {
+                all: 'Semua Transaksi Muamalah',
+                donation: 'Infaq / Sedekah',
+                zakat: 'Zakat',
+                wakaf: 'Wakaf',
+                sale: 'Niaga UMKM',
+                pembiayaan: 'Pembiayaan Amanah',
+                expense: 'Pengeluaran Operasional',
+              };
+              exportMuamalahRecapPdf(filteredTx, currency, {
+                periodLabel: selectedMonthKey ? `Bulan ${selectedMonthKey}` : 'Seluruh Periode',
+                filterLabel: filterLabels[filterType],
+                exporterName: userProfile?.displayName || user?.displayName || undefined,
+              });
+              onNotify(
+                'sale',
+                'Rekap Transaksi Muamalah PDF Diunduh',
+                `Rekapitulasi ${filteredTx.length} transaksi per akad & kanal (termasuk Barter/Non-Tunai) siap dicetak.`,
+              );
+            }}
+            className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            Rekap Muamalah PDF
           </button>
 
           <button
@@ -547,6 +609,13 @@ export function FinanceLedgerView({ language, currency, onNotify }: FinanceLedge
         onNotify={onNotify}
       />
 
+      {/* Smart IslamicityPay Barter Calculator & Non-Cash Muamalah Ledger */}
+      <IslamicityPayBarterSection
+        currency={currency}
+        language={language}
+        onNotify={onNotify}
+      />
+
       {/* New Transaction / Donation Form */}
       {showNewTx && (
         <form
@@ -631,6 +700,7 @@ export function FinanceLedgerView({ language, currency, onNotify }: FinanceLedge
                 <option value="BCA Syariah">BCA Syariah</option>
                 <option value="QRIS Syariah">QRIS Syariah</option>
                 <option value="Saldo Dirham">Saldo Dirham (2.975g)</option>
+                <option value="IslamicityPay Barter">IslamicityPay Barter (Non-Tunai)</option>
               </select>
             </div>
             <div>

@@ -38,10 +38,12 @@ import {
   type JamaahPrivateContact,
   type LedgerTransaction,
   type ProductItem,
+  type QrisStorefrontCategory,
   type RecurringDonationStatus,
   type RecurringInfaqPlan,
   type RegistrationStatus,
   type SdgGoal,
+  type StoreQrisProfile,
   type UserProfile,
   type UserRole,
 } from '../types/islamicity';
@@ -60,6 +62,7 @@ interface FirebaseContextValue {
   events: CommunityEvent[];
   backups: BackupRecord[];
   recurringPlans: RecurringInfaqPlan[];
+  qrisProfiles: StoreQrisProfile[];
   teamUsers: UserProfile[];
   dataLoading: boolean;
   authError: string | null;
@@ -131,6 +134,32 @@ interface FirebaseContextValue {
     currency: LedgerTransaction['currency'];
   }) => Promise<void>;
   deleteRecurringPlan: (planId: string) => Promise<void>;
+  createQrisProfile: (input: {
+    storefrontName: string;
+    merchantName: string;
+    nmid: string;
+    city: string;
+    bankAcquirer: string;
+    category: QrisStorefrontCategory;
+    qrisPayload: string;
+    isDefault: boolean;
+  }) => Promise<void>;
+  updateQrisProfile: (
+    qrisId: string,
+    patch: Partial<{
+      storefrontName: string;
+      merchantName: string;
+      nmid: string;
+      city: string;
+      bankAcquirer: string;
+      category: QrisStorefrontCategory;
+      qrisPayload: string;
+      isDefault: boolean;
+      status: 'active' | 'inactive';
+    }>,
+  ) => Promise<void>;
+  setDefaultQrisProfile: (qrisId: string) => Promise<void>;
+  deleteQrisProfile: (qrisId: string) => Promise<void>;
 }
 
 const FirebaseContext = createContext<FirebaseContextValue | null>(null);
@@ -174,6 +203,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [backups, setBackups] = useState<BackupRecord[]>([]);
   const [recurringPlans, setRecurringPlans] = useState<RecurringInfaqPlan[]>([]);
+  const [qrisProfiles, setQrisProfiles] = useState<StoreQrisProfile[]>([]);
   const [teamUsers, setTeamUsers] = useState<UserProfile[]>([]);
 
   const isBootstrapAdmin =
@@ -378,6 +408,23 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       (err) => handleFirestoreError(err, OperationType.LIST, 'recurringDonations'),
     );
 
+    const qrisQuery = isStaffOrManager
+      ? query(collection(db, 'qrisProfiles'), orderBy('updatedAt', 'desc'), limit(30))
+      : query(collection(db, 'qrisProfiles'), where('status', '==', 'active'), limit(30));
+
+    const unsubQris = onSnapshot(
+      qrisQuery,
+      (snap) => {
+        setQrisProfiles(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<StoreQrisProfile, 'id'>),
+          })),
+        );
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'qrisProfiles'),
+    );
+
     return () => {
       unsubProducts();
       unsubTransactions();
@@ -386,6 +433,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       unsubBackups();
       unsubUsers();
       unsubRecurring();
+      unsubQris();
     };
   }, [authReady, user, userProfile?.role, isAdmin, isStaffOrManager]);
 
@@ -904,6 +952,162 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const createQrisProfile = useCallback(
+    async (input: {
+      storefrontName: string;
+      merchantName: string;
+      nmid: string;
+      city: string;
+      bankAcquirer: string;
+      category: QrisStorefrontCategory;
+      qrisPayload: string;
+      isDefault: boolean;
+    }) => {
+      if (!user) return;
+      const id = sanitizeId(`qris_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+      const cleanNmid =
+        input.nmid.replace(/[^A-Za-z0-9._-]/g, '').slice(0, SCHEMA_LIMITS.QRIS_NMID_MAX) ||
+        `ID${Date.now()}`;
+      const cleanPayload = clampString(input.qrisPayload, SCHEMA_LIMITS.QRIS_PAYLOAD_MAX);
+      if (cleanPayload.length < SCHEMA_LIMITS.QRIS_PAYLOAD_MIN) {
+        throw new Error('Payload QRIS minimal 20 karakter EMVCo.');
+      }
+
+      try {
+        const batch = writeBatch(db);
+        if (input.isDefault) {
+          for (const existingItem of qrisProfiles) {
+            if (
+              existingItem.isDefault &&
+              (isAdmin || isStaffOrManager || existingItem.ownerId === user.uid)
+            ) {
+              batch.update(doc(db, 'qrisProfiles', existingItem.id), {
+                isDefault: false,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+        }
+        batch.set(doc(db, 'qrisProfiles', id), {
+          storefrontName: clampString(input.storefrontName, SCHEMA_LIMITS.QRIS_STOREFRONT_MAX) || 'Etalase UMKM Halal',
+          merchantName: clampString(input.merchantName, SCHEMA_LIMITS.QRIS_MERCHANT_MAX) || 'UKM HALAL 4B',
+          nmid: cleanNmid,
+          city: clampString(input.city, SCHEMA_LIMITS.QRIS_CITY_MAX) || 'JAKARTA',
+          bankAcquirer: clampString(input.bankAcquirer, SCHEMA_LIMITS.QRIS_BANK_MAX) || 'QRIS Nasional BI',
+          category: input.category,
+          qrisPayload: cleanPayload,
+          isDefault: Boolean(input.isDefault),
+          status: 'active',
+          ownerId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `qrisProfiles/${id}`);
+      }
+    },
+    [user, qrisProfiles, isAdmin, isStaffOrManager],
+  );
+
+  const updateQrisProfile = useCallback(
+    async (
+      qrisId: string,
+      patch: Partial<{
+        storefrontName: string;
+        merchantName: string;
+        nmid: string;
+        city: string;
+        bankAcquirer: string;
+        category: QrisStorefrontCategory;
+        qrisPayload: string;
+        isDefault: boolean;
+        status: 'active' | 'inactive';
+      }>,
+    ) => {
+      const safePatch: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (patch.storefrontName !== undefined) {
+        safePatch.storefrontName = clampString(patch.storefrontName, SCHEMA_LIMITS.QRIS_STOREFRONT_MAX);
+      }
+      if (patch.merchantName !== undefined) {
+        safePatch.merchantName = clampString(patch.merchantName, SCHEMA_LIMITS.QRIS_MERCHANT_MAX);
+      }
+      if (patch.nmid !== undefined) {
+        safePatch.nmid =
+          patch.nmid.replace(/[^A-Za-z0-9._-]/g, '').slice(0, SCHEMA_LIMITS.QRIS_NMID_MAX) ||
+          'ID1020031345678';
+      }
+      if (patch.city !== undefined) {
+        safePatch.city = clampString(patch.city, SCHEMA_LIMITS.QRIS_CITY_MAX);
+      }
+      if (patch.bankAcquirer !== undefined) {
+        safePatch.bankAcquirer = clampString(patch.bankAcquirer, SCHEMA_LIMITS.QRIS_BANK_MAX);
+      }
+      if (patch.category !== undefined) {
+        safePatch.category = patch.category;
+      }
+      if (patch.qrisPayload !== undefined) {
+        const cleanPayload = clampString(patch.qrisPayload, SCHEMA_LIMITS.QRIS_PAYLOAD_MAX);
+        if (cleanPayload.length >= SCHEMA_LIMITS.QRIS_PAYLOAD_MIN) {
+          safePatch.qrisPayload = cleanPayload;
+        }
+      }
+      if (patch.isDefault !== undefined) {
+        safePatch.isDefault = Boolean(patch.isDefault);
+      }
+      if (patch.status !== undefined) {
+        safePatch.status = patch.status;
+      }
+
+      try {
+        await updateDoc(doc(db, 'qrisProfiles', qrisId), safePatch);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `qrisProfiles/${qrisId}`);
+      }
+    },
+    [],
+  );
+
+  const setDefaultQrisProfile = useCallback(
+    async (qrisId: string) => {
+      if (!user) return;
+      try {
+        const batch = writeBatch(db);
+        for (const item of qrisProfiles) {
+          if (item.id === qrisId) {
+            batch.update(doc(db, 'qrisProfiles', item.id), {
+              isDefault: true,
+              status: 'active',
+              updatedAt: serverTimestamp(),
+            });
+          } else if (
+            item.isDefault &&
+            (isAdmin || isStaffOrManager || item.ownerId === user.uid)
+          ) {
+            batch.update(doc(db, 'qrisProfiles', item.id), {
+              isDefault: false,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `qrisProfiles/${qrisId}`);
+      }
+    },
+    [user, qrisProfiles, isAdmin, isStaffOrManager],
+  );
+
+  const deleteQrisProfile = useCallback(async (qrisId: string) => {
+    try {
+      await deleteDoc(doc(db, 'qrisProfiles', qrisId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `qrisProfiles/${qrisId}`);
+    }
+  }, []);
+
   const seedEcosystemData = useCallback(async () => {
     if (!user) return;
     const uid = user.uid;
@@ -1092,6 +1296,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         events,
         backups,
         recurringPlans,
+        qrisProfiles,
         teamUsers,
         dataLoading,
         authError,
@@ -1117,6 +1322,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         updateRecurringPlan,
         recordRecurringExecution,
         deleteRecurringPlan,
+        createQrisProfile,
+        updateQrisProfile,
+        setDefaultQrisProfile,
+        deleteQrisProfile,
       }}
     >
       {children}

@@ -484,6 +484,70 @@
         }
       },
       "required": ["ownerId", "donorName", "programTitle", "akad", "sdgGoal", "amountIdr", "debitDay", "paymentChannel", "status", "nextBillingDate", "lastExecutedAt", "executionCount", "createdAt", "updatedAt"]
+    },
+    "StoreQrisProfile": {
+      "title": "StoreQrisProfile",
+      "description": "Dynamic multi-QRIS merchant configuration per halal UMKM storefront",
+      "type": "object",
+      "properties": {
+        "storefrontName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "merchantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "nmid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9._\\-]+$"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "bankAcquirer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "category": {
+          "type": "string",
+          "enum": ["all", "kuliner", "busana", "dirham", "kesehatan", "jasa"]
+        },
+        "qrisPayload": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 512
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storefrontName", "merchantName", "nmid", "city", "bankAcquirer", "category", "qrisPayload", "isDefault", "status", "ownerId", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -526,6 +590,10 @@
     "/recurringDonations/{planId}": {
       "schema": { "$ref": "#/entities/RecurringInfaqPlan" },
       "description": "Automated monthly infaq autodebit plans with flexible nominal"
+    },
+    "/qrisProfiles/{qrisId}": {
+      "schema": { "$ref": "#/entities/StoreQrisProfile" },
+      "description": "Dynamic multi-QRIS merchant profiles for halal UMKM storefronts"
     }
   }
 }

@@ -195,6 +195,23 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidStoreQris(data) {
+      return data.keys().hasAll(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.storefrontName is string && data.storefrontName.size() >= 1 && data.storefrontName.size() <= 80 &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 60 &&
+        data.nmid is string && data.nmid.size() >= 1 && data.nmid.size() <= 40 && data.nmid.matches('^[A-Za-z0-9._\\-]+$') &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 40 &&
+        data.bankAcquirer is string && data.bankAcquirer.size() >= 1 && data.bankAcquirer.size() <= 40 &&
+        data.category in ['all', 'kuliner', 'busana', 'dirham', 'kesehatan', 'jasa'] &&
+        data.qrisPayload is string && data.qrisPayload.size() >= 20 && data.qrisPayload.size() <= 512 &&
+        data.isDefault is bool &&
+        data.status in ['active', 'inactive'] &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Startup Connectivity Check
@@ -465,6 +482,30 @@ service cloud.firestore {
           )
         );
       allow delete: if isVerified() && isValidId(planId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // Dynamic Multi-QRIS Storefront Profiles for Halal UMKM
+    match /qrisProfiles/{qrisId} {
+      allow get: if isValidId(qrisId) && isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().status == 'active');
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().status == 'active');
+      allow create: if isVerified() &&
+        isValidId(qrisId) &&
+        isValidStoreQris(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(qrisId) &&
+        isValidStoreQris(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isStaffOrManager() && incoming().diff(existing()).affectedKeys().hasOnly(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(qrisId) && (isAdmin() || existing().ownerId == request.auth.uid);
     }
   }
 }

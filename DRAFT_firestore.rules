@@ -176,6 +176,42 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidRecurringDonation(data) {
+      return data.keys().hasAll(['ownerId', 'donorName', 'programTitle', 'akad', 'sdgGoal', 'amountIdr', 'debitDay', 'paymentChannel', 'status', 'nextBillingDate', 'lastExecutedAt', 'executionCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'donorName', 'programTitle', 'akad', 'sdgGoal', 'amountIdr', 'debitDay', 'paymentChannel', 'status', 'nextBillingDate', 'lastExecutedAt', 'executionCount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 100 &&
+        data.programTitle is string && data.programTitle.size() >= 1 && data.programTitle.size() <= 140 &&
+        data.akad in ['ziswaf', 'wakalah'] &&
+        data.sdgGoal in ['SDG1', 'SDG8', 'SDG10', 'SDG12'] &&
+        data.amountIdr is number && data.amountIdr >= 10000 && data.amountIdr <= 500000000 &&
+        data.debitDay is int && data.debitDay >= 1 && data.debitDay <= 28 &&
+        data.paymentChannel is string && data.paymentChannel.size() >= 1 && data.paymentChannel.size() <= 50 &&
+        data.status in ['active', 'paused', 'cancelled'] &&
+        data.nextBillingDate is string && data.nextBillingDate.size() == 10 && data.nextBillingDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.lastExecutedAt is string && data.lastExecutedAt.size() <= 40 &&
+        data.executionCount is int && data.executionCount >= 0 && data.executionCount <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreQris(data) {
+      return data.keys().hasAll(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.storefrontName is string && data.storefrontName.size() >= 1 && data.storefrontName.size() <= 80 &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 60 &&
+        data.nmid is string && data.nmid.size() >= 1 && data.nmid.size() <= 40 && data.nmid.matches('^[A-Za-z0-9._\\-]+$') &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 40 &&
+        data.bankAcquirer is string && data.bankAcquirer.size() >= 1 && data.bankAcquirer.size() <= 40 &&
+        data.category in ['all', 'kuliner', 'busana', 'dirham', 'kesehatan', 'jasa'] &&
+        data.qrisPayload is string && data.qrisPayload.size() >= 20 && data.qrisPayload.size() <= 512 &&
+        data.isDefault is bool &&
+        data.status in ['active', 'inactive'] &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Startup Connectivity Check
@@ -417,6 +453,59 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isAdmin() && isValidId(backupId);
+    }
+
+    // Monthly Automated Infaq Autodebit Plans
+    match /recurringDonations/{planId} {
+      allow get: if isValidId(planId) && isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(planId) &&
+        isValidRecurringDonation(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().executionCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(planId) &&
+        isValidRecurringDonation(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['donorName', 'programTitle', 'sdgGoal', 'amountIdr', 'debitDay', 'paymentChannel', 'status', 'nextBillingDate', 'lastExecutedAt', 'executionCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(planId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // Dynamic Multi-QRIS Storefront Profiles for Halal UMKM
+    match /qrisProfiles/{qrisId} {
+      allow get: if isValidId(qrisId) && isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().status == 'active');
+      allow list: if isSignedIn() && (isStaffOrManager() || existing().ownerId == request.auth.uid || existing().status == 'active');
+      allow create: if isVerified() &&
+        isValidId(qrisId) &&
+        isValidStoreQris(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(qrisId) &&
+        isValidStoreQris(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isStaffOrManager() && incoming().diff(existing()).affectedKeys().hasOnly(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['storefrontName', 'merchantName', 'nmid', 'city', 'bankAcquirer', 'category', 'qrisPayload', 'isDefault', 'status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(qrisId) && (isAdmin() || existing().ownerId == request.auth.uid);
     }
   }
 }

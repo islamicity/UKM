@@ -293,6 +293,9 @@ async function startServer() {
     prevHash: string;
     createdBy: string;
     qrisPayload: string;
+    merchantLabel: string;
+    storefrontName?: string;
+    nmid?: string;
     vaNumber: string;
     status: PaymentStatus;
     settlementRef: string | null;
@@ -321,12 +324,37 @@ async function startServer() {
     return `${id}${len}${value}`;
   }
 
-  function buildEmvQrisPayload(paymentId: string, amountIdr: number, merchantName: string): string {
-    const safeMerchant = merchantName.replace(/[^a-zA-Z0-9 .-]/g, '').slice(0, 25) || 'ISLAMICITY 4B';
+  function parseEmvTlv(payload: string): { id: string; value: string }[] {
+    const trimmed = payload.trim();
+    const tags: { id: string; value: string }[] = [];
+    let cursor = 0;
+    while (cursor + 4 <= trimmed.length) {
+      const id = trimmed.slice(cursor, cursor + 2);
+      const lenStr = trimmed.slice(cursor + 2, cursor + 4);
+      if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(lenStr)) return [];
+      const len = Number(lenStr);
+      const end = cursor + 4 + len;
+      if (end > trimmed.length) return [];
+      tags.push({ id, value: trimmed.slice(cursor + 4, end) });
+      cursor = end;
+    }
+    return cursor === trimmed.length ? tags : [];
+  }
+
+  function buildEmvQrisPayload(
+    paymentId: string,
+    amountIdr: number,
+    merchantName: string,
+    nmid = '936004510000313001',
+    city = 'JAKARTA',
+  ): string {
+    const safeMerchant = merchantName.replace(/[^a-zA-Z0-9 ._-]/g, '').slice(0, 25) || 'UKM ISLAMICITY 4B';
+    const safeCity = city.replace(/[^a-zA-Z0-9 ._-]/g, '').slice(0, 15) || 'JAKARTA';
+    const safeNmid = nmid.replace(/[^A-Za-z0-9._-]/g, '').slice(0, 24) || '936004510000313001';
     const amountStr = String(Math.round(amountIdr));
     const merchantAccount =
       emvTag('00', 'ID.CO.ISLAMICITY.WWW') +
-      emvTag('01', '936004510000313001') +
+      emvTag('01', safeNmid) +
       emvTag('02', paymentId.slice(0, 20));
 
     const bodyWithoutCrc =
@@ -338,11 +366,61 @@ async function startServer() {
       emvTag('54', amountStr) +
       emvTag('58', 'ID') +
       emvTag('59', safeMerchant) +
-      emvTag('60', 'JAKARTA') +
+      emvTag('60', safeCity) +
       emvTag('61', '12950') +
       emvTag('62', emvTag('05', paymentId.slice(0, 20))) +
       '6304';
 
+    return bodyWithoutCrc + crc16Ccitt(bodyWithoutCrc);
+  }
+
+  function buildDynamicFromCustomQris(
+    baseQrisPayload: string,
+    paymentId: string,
+    amountIdr: number,
+    merchantName: string,
+    nmid: string,
+    city: string,
+  ): string {
+    const parsed = parseEmvTlv(baseQrisPayload);
+    if (parsed.length === 0 || !parsed.some((t) => t.id === '00')) {
+      return buildEmvQrisPayload(paymentId, amountIdr, merchantName, nmid, city);
+    }
+
+    const filtered = parsed.filter((t) => t.id !== '63' && t.id !== '54' && t.id !== '01');
+    const parts: string[] = [];
+    let insertedDynamic = false;
+    let insertedAmount = false;
+    let hasTag62 = false;
+
+    for (const tag of filtered) {
+      if (tag.id === '00') {
+        parts.push(emvTag('00', tag.value));
+        parts.push(emvTag('01', '12'));
+        insertedDynamic = true;
+        continue;
+      }
+      if (!insertedAmount && Number(tag.id) > 54) {
+        parts.push(emvTag('54', String(Math.round(amountIdr))));
+        insertedAmount = true;
+      }
+      if (tag.id === '62') {
+        hasTag62 = true;
+        const subTags = parseEmvTlv(tag.value).filter((sub) => sub.id !== '05');
+        const next62 = [...subTags, { id: '05', value: paymentId.slice(0, 20) }]
+          .map((sub) => emvTag(sub.id, sub.value))
+          .join('');
+        parts.push(emvTag('62', next62));
+        continue;
+      }
+      parts.push(emvTag(tag.id, tag.value));
+    }
+
+    if (!insertedDynamic) parts.unshift(emvTag('01', '12'));
+    if (!insertedAmount) parts.push(emvTag('54', String(Math.round(amountIdr))));
+    if (!hasTag62) parts.push(emvTag('62', emvTag('05', paymentId.slice(0, 20))));
+
+    const bodyWithoutCrc = `${parts.join('')}6304`;
     return bodyWithoutCrc + crc16Ccitt(bodyWithoutCrc);
   }
 
@@ -385,6 +463,28 @@ async function startServer() {
         : '0'.repeat(64);
     const createdBy = typeof body.createdBy === 'string' ? body.createdBy.slice(0, 128) : '';
 
+    const customQris = body.customQris && typeof body.customQris === 'object' ? body.customQris : null;
+    const customMerchant =
+      customQris && typeof customQris.merchantName === 'string'
+        ? customQris.merchantName.trim().slice(0, 60)
+        : '';
+    const customStorefront =
+      customQris && typeof customQris.storefrontName === 'string'
+        ? customQris.storefrontName.trim().slice(0, 80)
+        : '';
+    const customNmid =
+      customQris && typeof customQris.nmid === 'string'
+        ? customQris.nmid.trim().slice(0, 40)
+        : '';
+    const customCity =
+      customQris && typeof customQris.city === 'string'
+        ? customQris.city.trim().slice(0, 40)
+        : 'JAKARTA';
+    const customBasePayload =
+      customQris && typeof customQris.baseQrisPayload === 'string'
+        ? customQris.baseQrisPayload.trim().slice(0, 512)
+        : '';
+
     if (!title || amountIdr < 1000 || !createdBy) {
       res.status(400).json({ error: 'Nominal minimal Rp 1.000 dan keterangan pembayaran wajib diisi.' });
       return;
@@ -399,7 +499,25 @@ async function startServer() {
     const paymentId = `PAY-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
     const now = Date.now();
     const expiresAtMs = now + 10 * 60 * 1000;
-    const merchantLabel = purpose === 'donation' ? 'BAITUL MAAL ISLAMICITY' : 'HALALMART UKM 4B';
+    const defaultMerchant = purpose === 'donation' ? 'BAITUL MAAL ISLAMICITY' : 'HALALMART UKM 4B';
+    const merchantLabel = customMerchant || defaultMerchant;
+
+    const qrisPayload = customBasePayload
+      ? buildDynamicFromCustomQris(
+          customBasePayload,
+          paymentId,
+          amountIdr,
+          merchantLabel,
+          customNmid || '936004510000313001',
+          customCity,
+        )
+      : buildEmvQrisPayload(
+          paymentId,
+          amountIdr,
+          merchantLabel,
+          customNmid || '936004510000313001',
+          customCity,
+        );
 
     const session: PaymentSession = {
       paymentId,
@@ -413,7 +531,10 @@ async function startServer() {
       sdgGoal,
       prevHash,
       createdBy,
-      qrisPayload: buildEmvQrisPayload(paymentId, amountIdr, merchantLabel),
+      qrisPayload,
+      merchantLabel,
+      storefrontName: customStorefront || undefined,
+      nmid: customNmid || undefined,
       vaNumber: generateVaNumber(channel),
       status: 'waiting_payment',
       settlementRef: null,
@@ -845,6 +966,311 @@ Provide balanced, accurate guidance rooted in mainstream Sunni jurisprudence (Fi
         ? 429
         : 502;
     res.status(statusCode).json({ error: message });
+  });
+
+  app.post('/api/ai/virtual-assistant', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'GEMINI_API_KEY belum dikonfigurasi pada panel Settings > Secrets. Silakan atur kunci API Gemini terlebih dahulu.',
+      });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const language =
+      typeof body.language === 'string' && ['id', 'en', 'ar'].includes(body.language)
+        ? body.language
+        : 'id';
+    const mode =
+      typeof body.mode === 'string' &&
+      ['terpadu', 'bisnis_ukm', 'keuangan_barter', 'syariah_komunitas'].includes(body.mode)
+        ? body.mode
+        : 'terpadu';
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1500) : '';
+
+    if (!message || message.length < 2) {
+      res.status(400).json({ error: 'Pesan pertanyaan minimal 2 karakter.' });
+      return;
+    }
+
+    const rawHistory: unknown[] = Array.isArray(body.history) ? body.history.slice(-8) : [];
+    const safeHistory = rawHistory
+      .filter(
+        (item: unknown): item is { role: 'user' | 'assistant'; text: string } =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          ((item as { role?: string }).role === 'user' ||
+            (item as { role?: string }).role === 'assistant') &&
+          typeof (item as { text?: unknown }).text === 'string',
+      )
+      .map((item) => ({
+        role: item.role,
+        text: item.text.trim().slice(0, 700),
+      }));
+
+    const snap = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : {};
+    const safeStr = (val: unknown, max = 100) =>
+      typeof val === 'string' ? val.trim().slice(0, max) : '';
+    const safeNum = (val: unknown) =>
+      typeof val === 'number' && Number.isFinite(val) ? val : 0;
+
+    const fin = snap.finance && typeof snap.finance === 'object' ? snap.finance : {};
+    const mkt = snap.marketplace && typeof snap.marketplace === 'object' ? snap.marketplace : {};
+    const com = snap.community && typeof snap.community === 'object' ? snap.community : {};
+    const gov = snap.governance && typeof snap.governance === 'object' ? snap.governance : {};
+
+    const safeSnapshot = {
+      activeTab: safeStr(snap.activeTab, 30) || 'overview',
+      userRole: safeStr(snap.userRole, 30) || 'jamaah',
+      displayName: safeStr(snap.displayName, 60) || 'Pengguna',
+      currency: safeStr(snap.currency, 10) || 'IDR',
+      finance: {
+        totalKasIdr: safeNum(fin.totalKasIdr),
+        totalOmzetIdr: safeNum(fin.totalOmzetIdr),
+        totalZiswafIdr: safeNum(fin.totalZiswafIdr),
+        verifiedTxCount: safeNum(fin.verifiedTxCount),
+        pendingTxCount: safeNum(fin.pendingTxCount),
+        activeRecurringCount: safeNum(fin.activeRecurringCount),
+        monthlyRecurringTotalIdr: safeNum(fin.monthlyRecurringTotalIdr),
+        sdgTotals: fin.sdgTotals && typeof fin.sdgTotals === 'object' ? {
+          SDG1: safeNum(fin.sdgTotals.SDG1),
+          SDG8: safeNum(fin.sdgTotals.SDG8),
+          SDG10: safeNum(fin.sdgTotals.SDG10),
+          SDG12: safeNum(fin.sdgTotals.SDG12),
+        } : { SDG1: 0, SDG8: 0, SDG10: 0, SDG12: 0 },
+        recentTransactions: Array.isArray(fin.recentTransactions)
+          ? fin.recentTransactions.slice(0, 6).map((tx: Record<string, unknown>) => ({
+              title: safeStr(tx?.title, 80),
+              type: safeStr(tx?.type, 25),
+              akad: safeStr(tx?.akad, 25),
+              amountIdr: safeNum(tx?.amountIdr),
+              status: safeStr(tx?.status, 15),
+            }))
+          : [],
+      },
+      marketplace: {
+        productCount: safeNum(mkt.productCount),
+        totalStockUnits: safeNum(mkt.totalStockUnits),
+        lowStockItems: Array.isArray(mkt.lowStockItems)
+          ? mkt.lowStockItems.slice(0, 8).map((p: Record<string, unknown>) => ({
+              name: safeStr(p?.name, 80),
+              sku: safeStr(p?.sku, 30),
+              stock: safeNum(p?.stock),
+              minStock: safeNum(p?.minStock),
+            }))
+          : [],
+        topProducts: Array.isArray(mkt.topProducts)
+          ? mkt.topProducts.slice(0, 8).map((p: Record<string, unknown>) => ({
+              name: safeStr(p?.name, 80),
+              sku: safeStr(p?.sku, 30),
+              category: safeStr(p?.category, 25),
+              priceIdr: safeNum(p?.priceIdr),
+              stock: safeNum(p?.stock),
+            }))
+          : [],
+        activeQrisCount: safeNum(mkt.activeQrisCount),
+        defaultQrisName: safeStr(mkt.defaultQrisName, 80) || null,
+        qrisStorefronts: Array.isArray(mkt.qrisStorefronts)
+          ? mkt.qrisStorefronts.slice(0, 8).map((q: Record<string, unknown>) => ({
+              storefrontName: safeStr(q?.storefrontName, 60),
+              category: safeStr(q?.category, 25),
+              isDefault: Boolean(q?.isDefault),
+            }))
+          : [],
+      },
+      community: {
+        totalJamaah: safeNum(com.totalJamaah),
+        segmentCounts: com.segmentCounts && typeof com.segmentCounts === 'object' ? {
+          jamaah: safeNum(com.segmentCounts.jamaah),
+          muzakki: safeNum(com.segmentCounts.muzakki),
+          mustahik: safeNum(com.segmentCounts.mustahik),
+          pelanggan_ukm: safeNum(com.segmentCounts.pelanggan_ukm),
+        } : { jamaah: 0, muzakki: 0, mustahik: 0, pelanggan_ukm: 0 },
+        upcomingEvents: Array.isArray(com.upcomingEvents)
+          ? com.upcomingEvents.slice(0, 6).map((ev: Record<string, unknown>) => ({
+              title: safeStr(ev?.title, 80),
+              category: safeStr(ev?.category, 25),
+              scheduledAt: safeStr(ev?.scheduledAt, 40),
+              location: safeStr(ev?.location, 60),
+              registeredCount: safeNum(ev?.registeredCount),
+              capacity: safeNum(ev?.capacity),
+            }))
+          : [],
+      },
+      governance: {
+        teamCount: safeNum(gov.teamCount),
+        backupCount: safeNum(gov.backupCount),
+      },
+    };
+
+    const langName = language === 'ar' ? 'Arabic' : language === 'en' ? 'English' : 'Indonesian';
+    const modeDescriptions: Record<string, string> = {
+      terpadu: 'Copilot Terpadu seluruh modul UKM Islamicity 4B (Dasbor, Marketplace, Keuangan & Barter, Komunitas, Tim RBAC, Keamanan).',
+      bisnis_ukm: 'Konsultan Operasional & Pertumbuhan UMKM Halal (stok menipis, strategi harga, multi-QRIS dinamis tiap etalase, HalalMart IBO, sertifikasi halal).',
+      keuangan_barter: 'Asisten Keuangan Syariah, ZISWAF, Autodebit Infaq Bulanan, Zakat, Dirham (2.975 gr perak murni), dan Sistem Barter Cerdas IslamicityPay (muamalah non-tunai bebas riba).',
+      syariah_komunitas: 'Pendamping Fiqih Muamalah, Agenda Kajian Masjid, Pemberdayaan Jamaah/Mustahik, dan Dampak UN SDGs (SDG 1, 8, 10, 12).',
+    };
+
+    const systemInstruction = `You are the "Virtual Assistant Cerdas" for the **UKM Islamicity 4B Superapp** (Berdakwah · Bersyariah · Berjamaah · Bermuamalah).
+Current specialist focus: ${modeDescriptions[mode]}
+Always respond strictly in ${langName}.
+
+Guidelines:
+- Be warm, clear, concise, practical, and respectful of Islamic business ethics (no riba, gharar, or maysir). Use plain everyday prose (avoid markdown bold/headers clutter; simple line breaks and "- " bullets are fine).
+- Ground every metric, product, low-stock alert, QRIS storefront, transaction, or event strictly in the live workspace snapshot provided below. If data is empty or zero, explain clearly and suggest loading data or adding the first record—never fabricate numbers.
+- Explain how features in UKM Islamicity 4B help solve the user's goal (e.g., Multi-QRIS Etalase in tab 'marketplace', Barter IslamicityPay / Autodebit Infaq / Kalkulator Zakat in tab 'finance', Daftar Hadir & Ekspor Excel in tab 'community', Ekspor PDF Peran RBAC in tab 'team', Cadangan SHA-256 in tab 'security').
+- Provide up to 3 concise metric/fact highlights in \`highlights\` when relevant to the user's question (empty array if purely conceptual).
+- Provide 2 to 3 helpful next-step actions in \`suggestedActions\`:
+  - Use \`type: "navigate"\` with \`targetTab\` strictly one of: "overview", "marketplace", "finance", "community", "team", "security" to jump the user right to the relevant module.
+  - Use \`type: "prompt"\` with a short follow-up question in \`prompt\` to keep helping smoothly.
+- Keep responses digestible (typically 80–220 words unless the user asks for a detailed step-by-step plan).`;
+
+    const historyText = safeHistory
+      .map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.text}`)
+      .join('\n');
+
+    const userInputText = [
+      `LIVE WORKSPACE SNAPSHOT (non-PII):`,
+      JSON.stringify(safeSnapshot),
+      historyText ? `RECENT CONVERSATION:\n${historyText}` : '',
+      `USER QUESTION:\n${message}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const responseSchema = {
+      type: 'object',
+      properties: {
+        reply: {
+          type: 'string',
+          description: 'Helpful, well-structured response strictly in target language.',
+        },
+        highlights: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              value: { type: 'string' },
+            },
+            required: ['label', 'value'],
+          },
+          description: '0 to 3 crisp live-data takeaways.',
+        },
+        suggestedActions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['navigate', 'prompt'] },
+              label: { type: 'string' },
+              targetTab: {
+                type: 'string',
+                enum: ['overview', 'marketplace', 'finance', 'community', 'team', 'security'],
+              },
+              prompt: { type: 'string' },
+            },
+            required: ['type', 'label'],
+          },
+          description: '2 to 3 actionable navigation or follow-up buttons.',
+        },
+      },
+      required: ['reply', 'highlights', 'suggestedActions'],
+    };
+
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          input: userInputText,
+          system_instruction: systemInstruction,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: responseSchema,
+          },
+          store: false,
+        });
+
+        const rawText = (interaction.output_text ?? '{}')
+          .trim()
+          .replace(/^```json\s*/i, '')
+          .replace(/```$/i, '')
+          .trim();
+        const parsed = JSON.parse(rawText) as {
+          reply?: unknown;
+          highlights?: unknown;
+          suggestedActions?: unknown;
+        };
+
+        const allowedTabs = new Set(['overview', 'marketplace', 'finance', 'community', 'team', 'security']);
+        const reply =
+          typeof parsed.reply === 'string' && parsed.reply.trim().length > 0
+            ? parsed.reply.trim()
+            : 'Maaf, belum ada jawaban yang dapat ditampilkan.';
+
+        const highlights = Array.isArray(parsed.highlights)
+          ? parsed.highlights
+              .filter(
+                (h): h is { label: string; value: string } =>
+                  Boolean(h) &&
+                  typeof h === 'object' &&
+                  typeof (h as { label?: unknown }).label === 'string' &&
+                  typeof (h as { value?: unknown }).value === 'string',
+              )
+              .slice(0, 3)
+              .map((h) => ({
+                label: h.label.trim().slice(0, 50),
+                value: h.value.trim().slice(0, 60),
+              }))
+          : [];
+
+        const suggestedActions = Array.isArray(parsed.suggestedActions)
+          ? parsed.suggestedActions
+              .filter((a): a is Record<string, unknown> => Boolean(a) && typeof a === 'object')
+              .slice(0, 3)
+              .map((a) => {
+                const actionType = a.type === 'navigate' ? 'navigate' : 'prompt';
+                const label = typeof a.label === 'string' ? a.label.trim().slice(0, 48) : '';
+                if (!label) return null;
+                if (actionType === 'navigate') {
+                  const targetTab = typeof a.targetTab === 'string' && allowedTabs.has(a.targetTab)
+                    ? a.targetTab
+                    : null;
+                  if (!targetTab) return null;
+                  return { type: 'navigate' as const, label, targetTab };
+                }
+                const promptVal = typeof a.prompt === 'string' ? a.prompt.trim().slice(0, 220) : label;
+                return { type: 'prompt' as const, label, prompt: promptVal };
+              })
+              .filter((item): item is NonNullable<typeof item> => item !== null)
+          : [];
+
+        res.json({ reply, highlights, suggestedActions });
+        return;
+      } catch (err: unknown) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : '';
+        if (/400|401|403|404|429|API_KEY|PERMISSION_DENIED|RESOURCE_EXHAUSTED/i.test(msg)) {
+          break;
+        }
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 450));
+        }
+      }
+    }
+
+    const messageErr =
+      lastError instanceof Error ? lastError.message : 'Gagal menghubungi Virtual Assistant Cerdas.';
+    const statusCode = /API_KEY|PERMISSION_DENIED/i.test(messageErr)
+      ? 403
+      : /RESOURCE_EXHAUSTED|429/i.test(messageErr)
+        ? 429
+        : 502;
+    res.status(statusCode).json({ error: messageErr });
   });
 
   if (!isProd) {

@@ -27,6 +27,9 @@ export interface GatewaySession {
   prevHash: string;
   createdBy: string;
   qrisPayload: string;
+  merchantLabel?: string;
+  storefrontName?: string;
+  nmid?: string;
   vaNumber: string;
   status: 'waiting_payment' | 'processing_settlement' | 'settled' | 'cancelled' | 'expired';
   settlementRef: string | null;
@@ -289,8 +292,16 @@ export function QrisPaymentModal({
                   <div className="space-y-3 min-w-0 flex-1">
                     <div className="space-y-1">
                       <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        QRIS Nasional Standar BI (Dinamis)
+                        {liveSession.storefrontName
+                          ? `${liveSession.storefrontName} · QRIS Dinamis`
+                          : 'QRIS Nasional Standar BI (Dinamis)'}
                       </p>
+                      {(liveSession.merchantLabel || liveSession.nmid) && (
+                        <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                          {liveSession.merchantLabel || 'MERCHANT UKM'}
+                          {liveSession.nmid ? ` · NMID ${liveSession.nmid}` : ''}
+                        </p>
+                      )}
                       <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         Pindai kode QRIS dengan BSI Mobile, Muamalat DIN, LinkAja Syariah, atau dompet digital mana saja. Nominal terkunci otomatis.
                       </p>
