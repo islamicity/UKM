@@ -13,6 +13,23 @@ export interface ParsedQrisInfo {
   bankAcquirer: string;
 }
 
+export const TAMANKULINER_OFFICIAL_QRIS = {
+  id: 'qris_tamankuliner_official',
+  storefrontName: 'TamanKuliner Islamicity',
+  merchantName: 'ISLAMICITY - tamankuliner',
+  nmid: 'ID1022178048081',
+  city: 'KOTA DEPOK',
+  bankAcquirer: 'InterActive QRIS',
+  category: 'kuliner' as const,
+  qrisPayload:
+    '00020101021126680016ID.CO.TELKOM.WWW011893600898026685104202150001952668510420303UMI51440014ID.CO.QRIS.WWW0215ID10221780480810303UMI5204549953033605502015802ID5925ISLAMICITY - tamankuliner6010KOTA DEPOK61051651562220511100081501320703A046304ED2D',
+  cardImageUrl: '/assets/aistudio/image_19013e8b.png',
+  logoUrl: '/assets/aistudio/image_6ea4c3e8.png',
+  portalUrl: 'https://tamankuliner.islamicity.tv',
+  instagramUrl: 'https://www.instagram.com/p/CenzDtZlhh3/?utm_source=ig_web_copy_link',
+  tagline: 'Apapun tanamannya tetap di TamanKuliner · Apapun Kulinernya juga tetap di TamanKuliner',
+} as const;
+
 export function crc16Ccitt(input: string): string {
   let crc = 0xffff;
   for (let i = 0; i < input.length; i++) {
@@ -63,6 +80,7 @@ function inferAcquirerFromDomain(domain: string): string {
   if (upper.includes('SHOPEE')) return 'ShopeePay QRIS';
   if (upper.includes('DANA')) return 'DANA Bisnis';
   if (upper.includes('LINKAJA')) return 'LinkAja Syariah';
+  if (upper.includes('TELKOM')) return 'InterActive QRIS';
   return 'QRIS Nasional BI';
 }
 
@@ -81,26 +99,33 @@ export function parseQrisPayloadInfo(rawPayload: string): ParsedQrisInfo {
   let merchantName = '';
   let city = '';
   let nmid = '';
+  let fallbackNmid = '';
   let bankAcquirer = 'QRIS Nasional BI';
 
   for (const tag of tags) {
     if (tag.id === '59') merchantName = tag.value;
     if (tag.id === '60') city = tag.value;
-    if ((Number(tag.id) >= 26 && Number(tag.id) <= 51)) {
+    if (Number(tag.id) >= 26 && Number(tag.id) <= 51) {
       const subTags = parseEmvTlv(tag.value);
       for (const sub of subTags) {
         if (sub.id === '00' && bankAcquirer === 'QRIS Nasional BI') {
           bankAcquirer = inferAcquirerFromDomain(sub.value);
         }
-        if ((sub.id === '01' || sub.id === '02') && !nmid && tag.id === '51') {
+        if (tag.id === '51' && sub.id === '02' && sub.value) {
+          nmid = sub.value;
+        } else if (tag.id === '51' && sub.id === '01' && sub.value && !nmid) {
           nmid = sub.value;
         }
       }
-      if (!nmid) {
+      if (!fallbackNmid && tag.id !== '51') {
         const sub01 = subTags.find((s) => s.id === '01');
-        if (sub01) nmid = sub01.value;
+        if (sub01?.value) fallbackNmid = sub01.value;
       }
     }
+  }
+
+  if (!nmid && fallbackNmid) {
+    nmid = fallbackNmid;
   }
 
   return {

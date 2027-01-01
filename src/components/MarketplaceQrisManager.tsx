@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   Edit3,
+  ExternalLink,
   ImagePlus,
   QrCode,
   Star,
@@ -21,6 +22,7 @@ import {
 } from '../types/islamicity';
 import { formatCurrency } from '../utils/currency';
 import {
+  TAMANKULINER_OFFICIAL_QRIS,
   buildStandardStaticOrDynamicQris,
   decodeQrisFromImageFile,
   parseQrisPayloadInfo,
@@ -44,6 +46,7 @@ const CATEGORY_LABELS: Record<QrisStorefrontCategory, string> = {
 };
 
 const BANK_ACQUIRERS = [
+  'InterActive QRIS',
   'BSI QRIS',
   'Bank Muamalat',
   'BCA Syariah',
@@ -89,12 +92,18 @@ export function MarketplaceQrisManager({
     text: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savingOfficial, setSavingOfficial] = useState(false);
+  const [officialCardFailed, setOfficialCardFailed] = useState(false);
 
   // Dynamic QRIS live preview tester state
   const [testingProfile, setTestingProfile] = useState<StoreQrisProfile | null>(null);
   const [testAmountIdr, setTestAmountIdr] = useState(75000);
   const [testQrDataUrl, setTestQrDataUrl] = useState('');
   const [testDynamicPayload, setTestDynamicPayload] = useState('');
+
+  const registeredOfficialProfile = qrisProfiles.find(
+    (p) => p.nmid === TAMANKULINER_OFFICIAL_QRIS.nmid,
+  );
 
   useEffect(() => {
     return () => {
@@ -312,6 +321,70 @@ export function MarketplaceQrisManager({
     a.click();
   }
 
+  async function handleActivateOfficialTamanKuliner() {
+    setStatusFeedback(null);
+    setSavingOfficial(true);
+    try {
+      if (registeredOfficialProfile) {
+        await setDefaultQrisProfile(registeredOfficialProfile.id);
+        onSelectProfile(registeredOfficialProfile.id);
+        onNotify(
+          'sale',
+          'QRIS TamanKuliner Diaktifkan',
+          `${TAMANKULINER_OFFICIAL_QRIS.merchantName} (${TAMANKULINER_OFFICIAL_QRIS.nmid}) menjadi QRIS utama.`,
+        );
+        setStatusFeedback({
+          type: 'success',
+          text: `QRIS resmi "${TAMANKULINER_OFFICIAL_QRIS.merchantName}" aktif sebagai QRIS utama checkout.`,
+        });
+      } else {
+        await createQrisProfile({
+          storefrontName: TAMANKULINER_OFFICIAL_QRIS.storefrontName,
+          merchantName: TAMANKULINER_OFFICIAL_QRIS.merchantName,
+          nmid: TAMANKULINER_OFFICIAL_QRIS.nmid,
+          city: TAMANKULINER_OFFICIAL_QRIS.city,
+          bankAcquirer: TAMANKULINER_OFFICIAL_QRIS.bankAcquirer,
+          category: TAMANKULINER_OFFICIAL_QRIS.category,
+          qrisPayload: TAMANKULINER_OFFICIAL_QRIS.qrisPayload,
+          isDefault: true,
+        });
+        onNotify(
+          'sale',
+          'QRIS Resmi TamanKuliner Disimpan',
+          `${TAMANKULINER_OFFICIAL_QRIS.merchantName} (${TAMANKULINER_OFFICIAL_QRIS.nmid}) siap menerima pembayaran dinamis.`,
+        );
+        setStatusFeedback({
+          type: 'success',
+          text: `QRIS resmi "${TAMANKULINER_OFFICIAL_QRIS.merchantName}" (NMID ${TAMANKULINER_OFFICIAL_QRIS.nmid}) berhasil disimpan & diaktifkan sebagai default.`,
+        });
+      }
+    } catch (err) {
+      setStatusFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal menyimpan QRIS resmi TamanKuliner.',
+      });
+    } finally {
+      setSavingOfficial(false);
+    }
+  }
+
+  function handleTestOfficialTamanKuliner() {
+    const previewProfile: StoreQrisProfile = registeredOfficialProfile ?? {
+      id: TAMANKULINER_OFFICIAL_QRIS.id,
+      storefrontName: TAMANKULINER_OFFICIAL_QRIS.storefrontName,
+      merchantName: TAMANKULINER_OFFICIAL_QRIS.merchantName,
+      nmid: TAMANKULINER_OFFICIAL_QRIS.nmid,
+      city: TAMANKULINER_OFFICIAL_QRIS.city,
+      bankAcquirer: TAMANKULINER_OFFICIAL_QRIS.bankAcquirer,
+      category: TAMANKULINER_OFFICIAL_QRIS.category,
+      qrisPayload: TAMANKULINER_OFFICIAL_QRIS.qrisPayload,
+      isDefault: true,
+      status: 'active',
+      ownerId: user?.uid || 'system',
+    };
+    setTestingProfile(previewProfile);
+  }
+
   return (
     <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -330,6 +403,136 @@ export function MarketplaceQrisManager({
         <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
           {qrisProfiles.length} QRIS terdaftar
         </span>
+      </div>
+
+      {/* Official TamanKuliner QRIS Card Showcase */}
+      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="lg:col-span-5">
+          {!officialCardFailed ? (
+            <img
+              src={TAMANKULINER_OFFICIAL_QRIS.cardImageUrl}
+              alt="Kartu QRIS Resmi ISLAMICITY - tamankuliner InterActive QRIS"
+              referrerPolicy="no-referrer"
+              onError={() => setOfficialCardFailed(true)}
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-contain max-h-72 mx-auto"
+            />
+          ) : (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-950 p-8 text-center space-y-2">
+              <QrCode className="w-10 h-10 text-emerald-700 dark:text-emerald-400 mx-auto" />
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {TAMANKULINER_OFFICIAL_QRIS.merchantName}
+              </p>
+              <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                NMID {TAMANKULINER_OFFICIAL_QRIS.nmid}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-7 space-y-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <img
+                src={TAMANKULINER_OFFICIAL_QRIS.logoUrl}
+                alt="Logo TamKul TamanKuliner"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 dark:border-slate-700 object-contain shrink-0"
+              />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Kartu QRIS Resmi TamanKuliner
+              </h3>
+              {registeredOfficialProfile ? (
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Tersimpan di Database{registeredOfficialProfile.isDefault ? ' · Utama' : ''}
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                  Aktif sebagai default checkout
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {TAMANKULINER_OFFICIAL_QRIS.tagline}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Merchant</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
+                {TAMANKULINER_OFFICIAL_QRIS.merchantName}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">NMID BI</span>
+              <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
+                {TAMANKULINER_OFFICIAL_QRIS.nmid}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Penerbit</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
+                {TAMANKULINER_OFFICIAL_QRIS.bankAcquirer}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Kota</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
+                {TAMANKULINER_OFFICIAL_QRIS.city}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Mendukung pembayaran OVO, GoPay, LinkAja, DANA, ShopeePay, BCA Mobile, dan BSI Bank Syariah Indonesia.
+            Payload EMVCo terverifikasi CRC-16 (<span className="font-mono">ED2D</span>).
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={savingOfficial || Boolean(registeredOfficialProfile?.isDefault)}
+              onClick={() => void handleActivateOfficialTamanKuliner()}
+              className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              {savingOfficial
+                ? 'Menyimpan...'
+                : registeredOfficialProfile?.isDefault
+                  ? 'Aktif sebagai QRIS Utama'
+                  : 'Aktifkan & Simpan sebagai Utama'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleTestOfficialTamanKuliner}
+              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-stone-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <QrCode className="w-3.5 h-3.5 text-emerald-600" />
+              Uji Dinamis
+            </button>
+
+            <a
+              href={TAMANKULINER_OFFICIAL_QRIS.portalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              tamankuliner.islamicity.tv
+              <ExternalLink className="w-3 h-3" />
+            </a>
+
+            <a
+              href={TAMANKULINER_OFFICIAL_QRIS.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              Postingan Instagram
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
       </div>
 
       {/* Upload + Registration Form */}

@@ -47,6 +47,7 @@ import {
   type UserProfile,
   type UserRole,
 } from '../types/islamicity';
+import { TAMANKULINER_OFFICIAL_QRIS } from '../utils/qrisEmv';
 
 const BOOTSTRAP_ADMIN_EMAIL = 'tamankuliner.islamicity@gmail.com';
 
@@ -1258,6 +1259,21 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       capacity: 120,
       registeredCount: 0,
       description: 'Penyaluran paket sembako mustahik, pemeriksaan kesehatan gratis jamaah, dan pendampingan modal usaha.',
+      ownerId: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'qrisProfiles', TAMANKULINER_OFFICIAL_QRIS.id), {
+      storefrontName: TAMANKULINER_OFFICIAL_QRIS.storefrontName,
+      merchantName: TAMANKULINER_OFFICIAL_QRIS.merchantName,
+      nmid: TAMANKULINER_OFFICIAL_QRIS.nmid,
+      city: TAMANKULINER_OFFICIAL_QRIS.city,
+      bankAcquirer: TAMANKULINER_OFFICIAL_QRIS.bankAcquirer,
+      category: TAMANKULINER_OFFICIAL_QRIS.category,
+      qrisPayload: TAMANKULINER_OFFICIAL_QRIS.qrisPayload,
+      isDefault: true,
+      status: 'active',
       ownerId: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

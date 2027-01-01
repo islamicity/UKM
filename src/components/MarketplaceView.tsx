@@ -19,6 +19,7 @@ import type {
   ProductItem,
 } from '../types/islamicity';
 import { formatCurrency } from '../utils/currency';
+import { TAMANKULINER_OFFICIAL_QRIS } from '../utils/qrisEmv';
 import { MarketplaceQrisManager } from './MarketplaceQrisManager';
 import { QrisPaymentModal, type GatewaySession } from './QrisPaymentModal';
 
@@ -152,7 +153,7 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
   );
 
   function resolveStorefrontQris(items: { product: ProductItem; qty: number }[]) {
-    if (activeQrisProfiles.length === 0) return null;
+    if (activeQrisProfiles.length === 0) return TAMANKULINER_OFFICIAL_QRIS;
     if (selectedQrisId) {
       const explicit = activeQrisProfiles.find((q) => q.id === selectedQrisId);
       if (explicit) return explicit;
@@ -322,7 +323,9 @@ export function MarketplaceView({ language, currency, onNotify }: MarketplaceVie
               }`}
             >
               <QrCode className="w-4 h-4 text-emerald-600" />
-              Multi-QRIS Etalase ({activeQrisProfiles.length})
+              {activeQrisProfiles.length > 0
+                ? `Multi-QRIS Etalase (${activeQrisProfiles.length})`
+                : 'QRIS TamanKuliner'}
             </button>
 
             <button

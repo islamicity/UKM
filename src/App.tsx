@@ -45,6 +45,31 @@ function resolveAutoDark(): boolean {
   return isNightTime || Boolean(prefersDark);
 }
 
+const BRAND_LOGO_URL = '/assets/aistudio/image_6ea4c3e8.png';
+
+function BrandLogo({ sizeClass = 'w-9 h-9' }: { sizeClass?: string }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  if (imgFailed) {
+    return (
+      <div
+        className={`${sizeClass} rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center shrink-0`}
+        aria-hidden="true"
+      >
+        TK
+      </div>
+    );
+  }
+  return (
+    <img
+      src={BRAND_LOGO_URL}
+      alt="Logo TamKul UKM Islamicity 4B"
+      referrerPolicy="no-referrer"
+      onError={() => setImgFailed(true)}
+      className={`${sizeClass} rounded-full bg-white border border-slate-200 dark:border-slate-700 object-contain shrink-0`}
+    />
+  );
+}
+
 function IslamicityWorkspace() {
   const {
     user,
@@ -200,9 +225,12 @@ function IslamicityWorkspace() {
     return (
       <div className="min-h-screen bg-stone-50 dark:bg-slate-950 flex flex-col justify-between p-6 md:p-10">
         <header className="max-w-6xl w-full mx-auto flex items-center justify-between gap-8 pb-6 border-b border-slate-200 dark:border-slate-800">
-          <span className="text-xl font-bold font-display text-slate-900 dark:text-white whitespace-nowrap shrink-0">
-            {t.brandName}
-          </span>
+          <div className="flex items-center gap-3 shrink-0">
+            <BrandLogo sizeClass="w-10 h-10" />
+            <span className="text-xl font-bold font-display text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+              {t.brandName}
+            </span>
+          </div>
           <div className="flex items-center gap-2 shrink-0">
             <select
               aria-label="Pilih Bahasa"
@@ -277,13 +305,16 @@ function IslamicityWorkspace() {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex w-[264px] shrink-0 flex-col justify-between border-e border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
         <div className="space-y-6">
-          <div className="pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div className="text-lg font-bold font-display text-slate-900 dark:text-white tracking-tight">
-              {t.brandName}
+          <div className="pb-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
+            <BrandLogo sizeClass="w-10 h-10" />
+            <div className="min-w-0">
+              <div className="text-base font-bold font-display text-slate-900 dark:text-white tracking-tight truncate">
+                {t.brandName}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                {t.pillarsSubtitle}
+              </p>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              {t.pillarsSubtitle}
-            </p>
           </div>
 
           <nav className="space-y-1">
@@ -388,8 +419,11 @@ function IslamicityWorkspace() {
         <div className="fixed inset-0 z-50 lg:hidden flex bg-black/50">
           <div className="w-72 bg-white dark:bg-slate-900 h-full p-5 flex flex-col justify-between">
             <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <span className="text-lg font-bold font-display">{t.brandName}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BrandLogo sizeClass="w-8 h-8" />
+                  <span className="text-base font-bold font-display truncate">{t.brandName}</span>
+                </div>
                 <button
                   type="button"
                   aria-label="Tutup menu"
@@ -474,6 +508,7 @@ function IslamicityWorkspace() {
             >
               <Menu className="w-4 h-4" />
             </button>
+            <BrandLogo sizeClass="w-7 h-7 lg:hidden" />
             <div className="text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
               <span className="text-slate-400">{t.brandName}</span>
               <span className="mx-2 text-slate-300 dark:text-slate-700">/</span>
